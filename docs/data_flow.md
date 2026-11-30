@@ -190,7 +190,8 @@ unless `--no-agy` is passed; runtime source selection does not change installer 
 
 ## 4. Codex line: `codex.codex_line()` (`src/usage_statusline/codex.py`)
 
-- Input: last 256 KiB of up to 3 newest `$CODEX_HOME/sessions/**/rollout-*.jsonl`.
+- Input: last 256 KiB of up to 3 newest `$CODEX_HOME/sessions/**/rollout-*.jsonl`, plus at
+  most one lookbehind byte per file to keep a complete first record at the tail boundary.
 - Output: one row, or nothing when the sessions directory is missing. No network, no cache.
 
 ## OpenCode Go row

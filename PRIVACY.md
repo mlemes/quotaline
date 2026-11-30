@@ -54,11 +54,13 @@ if you no longer use it. quotaline never deletes or revokes router/provider cred
 - **The `agy` keyring secret.** It holds an OAuth access token, and it can also hold an ID token
   that contains your Google account name and email. quotaline keeps only the access token and
   discards everything else. It never prints, logs, or saves either token.
-- **Codex session transcripts.** To show the Codex line, quotaline reads the last 256 KiB of up
-  to 3 of the newest files under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`). It uses only
-  the `rate_limits` field of the last `token_count` event. The rest, which includes your prompts
-  and Codex's replies, is discarded in memory and never stored or sent. quotaline doesn't read
-  `~/.codex/auth.json`, makes no network request for this line, and writes nothing for it.
+- **Codex session transcripts.** To show the Codex line, quotaline reads at most the last
+  256 KiB of up to 3 of the newest files under `~/.codex/sessions/` (or
+  `$CODEX_HOME/sessions/`), plus at most one preceding lookbehind byte per file to find the
+  record boundary. It uses only the `rate_limits` field of the last `token_count` event. The
+  rest, which includes your prompts and Codex's replies, is discarded in memory and never
+  stored or sent. quotaline doesn't read `~/.codex/auth.json`, makes no network request for
+  this line, and writes nothing for it.
 
 ## What quotaline stores on your machine
 

@@ -229,9 +229,10 @@ Antigravity setup unless you pass `--no-agy`.
   labels and attributes of your keyring entries (through `gdbus`) and the one matching `agy`
   entry (through `secret-tool`). At run time, the saved `secret-tool lookup` command, which
   returns `agy`'s current OAuth access token. The plugin never prints or stores the token. Also
-  the last 256 KiB of up to 3 of the newest Codex session files under `~/.codex/sessions` (or
-  `$CODEX_HOME/sessions`). It uses only the `rate_limits` field of the last `token_count`
-  event. It never reads `~/.codex/auth.json`.
+  at most the last 256 KiB of up to 3 of the newest Codex session files under
+  `~/.codex/sessions` (or `$CODEX_HOME/sessions`), plus at most one preceding lookbehind byte
+  per file to find the record boundary. It uses only the `rate_limits` field of the last
+  `token_count` event. It never reads `~/.codex/auth.json`.
 - **Writes:** the `statusLine` key in `~/.claude/settings.json`, with a one-time backup,
   `~/.config/usage-statusline/agy_token_cmd` (the lookup command, not the token),
   `~/.cache/usage-statusline/antigravity.json` (formatted lines, successful rows and timestamps),
@@ -453,6 +454,20 @@ the checker from the exact base commit and the CLI from the exact head commit. T
 job is skipped during bootstrap while the base lacks a checker. The PR can change the
 `pull_request` workflow, so review workflow changes before relying on this check for a merge
 decision.
+
+### Verify the Codex tail boundary
+
+Use Python 3.13 or later. The clone and pytest installation require network access. The tests
+create synthetic session files and run offline without provider accounts or a keyring.
+
+```bash
+git clone --quiet https://github.com/mlemes/quotaline.git
+cd quotaline
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install pytest
+python -m pytest tests/test_codex.py -k 'tail_aligned or tail_partial'
+```
 
 ## Privacy
 

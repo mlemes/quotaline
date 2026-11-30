@@ -21,10 +21,16 @@ FILES = 3  # newest files checked
 def _tail_lines(path: Path) -> list[str]:
     with path.open("rb") as f:
         size = f.seek(0, os.SEEK_END)
-        f.seek(max(0, size - TAIL))
-        data = f.read()
-    lines = data.decode("utf-8", errors="replace").splitlines()
-    return lines[1:] if size > TAIL else lines
+        truncated = size > TAIL
+        offset = max(0, size - TAIL - 1)
+        f.seek(offset)
+        data = f.read(size - offset)
+    if truncated:
+        preceding_byte, data = data[:1], data[1:]
+        if preceding_byte != b"\n":
+            # JSONL records are separated by LF, including when the file uses CRLF.
+            data = data.partition(b"\n")[2]
+    return data.decode("utf-8", errors="replace").splitlines()
 
 
 def _normalize(limits: dict, ts: str | None) -> dict:
