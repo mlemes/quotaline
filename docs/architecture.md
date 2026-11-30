@@ -153,7 +153,7 @@ flowchart TB
 | 3. Antigravity lines | `src/usage_statusline/antigravity.py` | token command, API, cache | cache file, one line per quota group |
 | 5. OpenCode Go line | `src/usage_statusline/opencode.py` | `GET https://opencode.ai/inference/go/v1/usage` with the `opencode-go` key from `~/.pi/agent/auth.json` or `~/.local/share/opencode/auth.json`; 60 s cache | one line (`rolling` as session, `weekly` as week), or nothing without a key |
 | 4. Codex line | `src/usage_statusline/opencode.py` | Fetches Go usage periods, caches the formatted row, hides without a key | built (tests/test_opencode.py); endpoint shape from `quality-agent-stack` `go_usage.py`, not yet verified live |
-| `src/usage_statusline/codex.py` | last 256 KiB of up to 3 newest `rollout-*.jsonl` | one line, or nothing without `~/.codex/sessions` |
+| `src/usage_statusline/codex.py` | last 256 KiB of up to 3 newest `rollout-*.jsonl`, plus at most one lookbehind byte per file | one line, or nothing without `~/.codex/sessions` |
 
 Core structure (one quota group after parsing, rendered with the shared layout):
 
@@ -186,7 +186,7 @@ flowchart LR
 - `claude.fmt_window(label: str, used_pct: float, resets_at: datetime | None) -> str` formats a window such as `"week  41% · resets Thu 09:00"` in local time, with the percentage right-aligned to three digits.
 - `claude.fmt_line(label: str, body: str) -> str`: pads the label to `LABEL_WIDTH`. A longer label, such as `AG Argon local [alias]`, keeps two spaces before the body.
 - `claude.fmt_windows(session, week, labels=("session", "week")) -> str`: each window is `(used_pct, datetime | None) | None`. Joins with ` | `. A missing window prints `--` padded to full width. A `None` reset time prints `--` padded to the width of a real one (`claude.fmt_reset`).
-- `codex.latest_rate_limits(sessions: Path = SESSIONS) -> dict | None`: the `rate_limits` of the newest `token_count` event with `limit_id` `codex` or missing, each window given an epoch `resets_at` (converted from `resets_in_seconds` if needed). Never reads more than 256 KiB per file.
+- `codex.latest_rate_limits(sessions: Path = SESSIONS) -> dict | None`: the `rate_limits` of the newest `token_count` event with `limit_id` `codex` or missing, each window given an epoch `resets_at` (converted from `resets_in_seconds` if needed). Never reads more than the 256 KiB parsing window plus one lookbehind byte per file.
 - `codex.codex_line(sessions: Path = SESSIONS, now: float | None = None) -> str | None`: `None` when `sessions` isn't a directory, `Codex          no usage yet` when no event is found, otherwise one aligned line. Never raises; errors print `n/a (<ExceptionName>)`. `SESSIONS` is `$CODEX_HOME/sessions`, default `~/.codex/sessions`.
 - `antigravity.parse_summary(resp: dict) -> list[tuple[str, Window | None, Window | None]]`: one `(label, 5h, weekly)` per group in API order, where `Window = (used_pct, reset datetime)`. A missing `remainingFraction` counts as 100% used. Buckets without `resetTime` are skipped. Labels come from `GROUP_LABELS` by `bucketId` prefix (`gemini-argon-` before `gemini`), else `displayName`.
 - `antigravity.format_lines(groups) -> str`: one line per group joined by `\n`, or `Antigravity    no quota data`.

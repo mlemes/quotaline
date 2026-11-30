@@ -12,6 +12,7 @@ from usage_statusline.codex import codex_line, latest_rate_limits
 
 NOW = 1_800_000_000.0
 FUTURE = NOW + 3600
+TAIL_BYTES = 256 * 1024
 
 
 def event(limits, ts="2026-09-28T12:00:00Z") -> str:
@@ -110,6 +111,38 @@ def test_only_tail_read(tmp_path: Path) -> None:
         tmp_path, [event(limits(primary=win(1, 300)))] + junk + [event(limits(primary=win(9, 300)))]
     )
     assert latest_rate_limits(tmp_path)["primary"]["used_percent"] == 9
+
+
+def _write_tail_boundary_file(root: Path, prefix: bytes, fragment: bytes = b"") -> None:
+    """Write a fixed-size tail with one quota record and an optional leading fragment."""
+    record = fragment + event(limits(primary=win(7, 300))).encode() + b"\n"
+    tail = record + b"x" * (TAIL_BYTES - len(record) - 1) + b"\n"
+    assert len(tail) == TAIL_BYTES
+    d = root / "2026/09/28"
+    d.mkdir(parents=True)
+    (d / "rollout-a.jsonl").write_bytes(prefix + tail)
+
+
+@pytest.mark.parametrize("prefix", [b"older\n", b"older\r\n"], ids=["lf", "crlf"])
+def test_tail_aligned_first_record_is_preserved(tmp_path: Path, prefix: bytes) -> None:
+    _write_tail_boundary_file(tmp_path, prefix)
+    got = latest_rate_limits(tmp_path)
+    assert got is not None
+    assert got["primary"]["used_percent"] == 7
+    assert "session   7% · resets" in codex_line(tmp_path, NOW)
+
+
+@pytest.mark.parametrize(
+    ("prefix", "fragment"),
+    [(b"older", b""), (b"older\r", b""), (b"older", b"fragment\r")],
+    ids=["ordinary", "bare-cr-before-tail", "bare-cr-in-fragment"],
+)
+def test_tail_partial_first_record_is_discarded(
+    tmp_path: Path, prefix: bytes, fragment: bytes
+) -> None:
+    _write_tail_boundary_file(tmp_path, prefix, fragment)
+    assert latest_rate_limits(tmp_path) is None
+    assert codex_line(tmp_path, NOW).strip() == "Codex          no usage yet"
 
 
 def test_newest_file_wins(tmp_path: Path) -> None:

@@ -52,8 +52,9 @@ Optional OmniRoute mode reads only the selected local quota snapshots described 
 
 ## Codex session transcript `token_count` event (used)
 - Source: Codex CLI writes `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<uuid>.jsonl`
-  (`CODEX_HOME` defaults to `~/.codex`), one JSON object per line. The status line reads the
-  last 256 KiB of up to 3 of the newest files and keeps the last matching event.
+  (`CODEX_HOME` defaults to `~/.codex`), one JSON object per line. The status line reads at
+  most the last 256 KiB of up to 3 of the newest files, plus at most one preceding lookbehind
+  byte per file for the record boundary, and keeps the last matching event.
 - Verified on 2026-09-28 with Codex CLI 0.158.0, from `codex exec` runs on the free plan and, after an upgrade and a fresh `codex login`, on the Go plan.
 
 | Field | Type | Notes |
