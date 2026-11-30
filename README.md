@@ -457,8 +457,10 @@ decision.
 
 ### Verify the Codex tail boundary
 
-Use Python 3.13 or later. The clone and pytest installation require network access. The tests
-create synthetic session files and run offline without provider accounts or a keyring.
+From a clean clone, use Python 3.13 or later. Creating a virtual environment with pip
+requires `venv` and `ensurepip`. On Debian or Ubuntu these can require the matching
+`python3.X-venv` package. The clone and initial pytest installation require network access.
+The five boundary cases use synthetic files and run offline without provider accounts.
 
 ```bash
 git clone --quiet https://github.com/mlemes/quotaline.git
@@ -467,6 +469,12 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install pytest
 python -m pytest tests/test_codex.py -k 'tail_aligned or tail_partial'
+```
+
+If `ensurepip` is missing and you already have `uv`, run this from the clone instead:
+
+```bash
+uv run --no-project --python python3 --with pytest python -m pytest tests/test_codex.py -k 'tail_aligned or tail_partial'
 ```
 
 ## Privacy

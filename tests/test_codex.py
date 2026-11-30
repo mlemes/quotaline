@@ -129,6 +129,7 @@ def test_tail_aligned_first_record_is_preserved(tmp_path: Path, prefix: bytes) -
     got = latest_rate_limits(tmp_path)
     assert got is not None
     assert got["primary"]["used_percent"] == 7
+    assert "session   7% · resets" in codex_line(tmp_path, NOW)
 
 
 @pytest.mark.parametrize(
@@ -141,6 +142,7 @@ def test_tail_partial_first_record_is_discarded(
 ) -> None:
     _write_tail_boundary_file(tmp_path, prefix, fragment)
     assert latest_rate_limits(tmp_path) is None
+    assert codex_line(tmp_path, NOW).strip() == "Codex          no usage yet"
 
 
 def test_newest_file_wins(tmp_path: Path) -> None:
