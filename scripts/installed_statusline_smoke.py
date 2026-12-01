@@ -76,14 +76,19 @@ def verify() -> bytes:
 
         verified = []
         for name, stdin, expected_stdout in CASES:
-            rendered = subprocess.run(
-                [*bash, "-c", command],
-                cwd=work,
-                env=env,
-                input=stdin,
-                capture_output=True,
-                timeout=30,
-            )
+            try:
+                rendered = subprocess.run(
+                    [*bash, "-c", command],
+                    cwd=work,
+                    env=env,
+                    input=stdin,
+                    capture_output=True,
+                    timeout=30,
+                )
+            except (subprocess.TimeoutExpired, OSError) as error:
+                raise ValueError(
+                    f"case {name!r}: renderer {type(error).__name__}: {error}"
+                ) from error
             if rendered.returncode or rendered.stderr or rendered.stdout != expected_stdout:
                 raise ValueError(
                     f"case {name!r}: renderer exited {rendered.returncode}, "
