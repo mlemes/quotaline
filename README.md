@@ -455,6 +455,34 @@ job is skipped during bootstrap while the base lacks a checker. The PR can chang
 `pull_request` workflow, so review workflow changes before relying on this check for a merge
 decision.
 
+### Installed status-line smoke
+
+`.github/workflows/installed-statusline-smoke.yml` runs hourly at minute 23, on scoped pull
+requests, and on demand. It checks out the candidate with credentials disabled, then runs
+`scripts/installed_statusline_smoke.py` in the same pinned, network-disabled Python 3.13
+container as the acceptance controls. The smoke runs the real
+`bash install.sh --no-agy --dest DIR` with an empty temporary HOME, parses the generated
+`statusLine.command`, verifies its `PYTHONPATH` is the installed `DIR/src`, and runs that exact
+command from outside the checkout with a stripped environment. Synthetic Claude input (a 0%
+session without a reset and a 41% week resetting at `1738425600`) must print exactly
+`Claude         session   0% · resets --        | week  41% · resets Sat 16:00` with empty stderr
+and exit 0. The job checks the checkout SHA against the triggering commit and reports it in the
+run log and summary.
+
+To reproduce with Docker from the repository root:
+
+```bash
+docker pull python:3.13-slim@sha256:48d884813cf44e927cf64c5529dd630dd3b18338c6dc727991eef9b71e934a20
+docker run --rm --interactive --pull=never --network none --read-only \
+  --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777 \
+  --mount type=bind,src="$PWD",dst=/candidate,readonly --workdir /candidate \
+  --env HOME=/tmp --env TZ=UTC --env LC_ALL=C --env LANG=C \
+  --env PYTHONIOENCODING=utf-8 --env PYTHONUTF8=1 \
+  python:3.13-slim@sha256:48d884813cf44e927cf64c5529dd630dd3b18338c6dc727991eef9b71e934a20 \
+  python3 -I -B scripts/installed_statusline_smoke.py
+```
+
 ### Verify the Codex tail boundary
 
 From a clean clone, use Python 3.13 or later. Creating a virtual environment with pip

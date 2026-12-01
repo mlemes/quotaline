@@ -1,0 +1,97 @@
+name: Installed status-line smoke
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'src/usage_statusline/**'
+      - 'install.sh'
+      - 'scripts/installed_statusline_smoke.py'
+      - '.github/workflows/installed-statusline-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installed-statusline-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installed-statusline-smoke:
+    name: Installed status-line smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      SMOKE_IMAGE: python:3.13-slim@sha256:48d884813cf44e927cf64c5529dd630dd3b18338c6dc727991eef9b71e934a20
+    steps:
+      - name: Check out candidate commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          persist-credentials: false
+
+      - name: Report checkout revision
+        id: revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          sha=$(git -C candidate rev-parse HEAD)
+          echo "Checked-out candidate revision: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$sha" != "$EXPECTED_SHA" ]; then
+            echo "::error::Expected $EXPECTED_SHA but checked out $sha"
+            exit 1
+          fi
+
+      - name: Pull pinned Python image
+        timeout-minutes: 5
+        run: docker pull "$SMOKE_IMAGE"
+
+      - name: Run installed status-line smoke in a restricted container
+        id: smoke
+        timeout-minutes: 5
+        run: |
+          docker run --rm --interactive \
+            --pull=never \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --user 65534:65534 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777 \
+            --mount type=bind,src="$GITHUB_WORKSPACE/candidate",dst=/candidate,readonly \
+            --workdir /candidate \
+            --env HOME=/tmp \
+            --env TZ=UTC \
+            --env LC_ALL=C \
+            --env LANG=C \
+            --env PYTHONIOENCODING=utf-8 \
+            --env PYTHONUTF8=1 \
+            "$SMOKE_IMAGE" \
+            python3 -I -B scripts/installed_statusline_smoke.py
+
+      - name: Write smoke summary
+        if: ${{ always() }}
+        env:
+          CANDIDATE_SHA: ${{ steps.revision.outputs.sha }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+          SMOKE_IMAGE: ${{ env.SMOKE_IMAGE }}
+        run: |
+          {
+            echo "## Installed status-line smoke"
+            echo
+            echo "- Checked-out candidate revision: \`${CANDIDATE_SHA:-unknown}\`"
+            echo "- Pinned image: \`$SMOKE_IMAGE\`"
+            echo "- Smoke outcome: \`${SMOKE_OUTCOME:-unknown}\`"
+            echo
+            echo "The smoke installs from \`install.sh\` into a temporary dest, runs the generated"
+            echo "\`statusLine.command\` from outside the checkout with a stripped environment,"
+            echo "and compares exact synthetic Claude output. No credentials are used."
+          } >> "$GITHUB_STEP_SUMMARY"
