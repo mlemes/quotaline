@@ -461,13 +461,21 @@ decision.
 requests, and on demand. It checks out the candidate with credentials disabled, then runs
 `scripts/installed_statusline_smoke.py` in the same pinned, network-disabled Python 3.13
 container as the acceptance controls. The smoke runs the real
-`bash install.sh --no-agy --dest DIR` with an empty temporary HOME, parses the generated
-`statusLine.command`, verifies its `PYTHONPATH` is the installed `DIR/src`, and runs that exact
-command from outside the checkout with a stripped environment. Synthetic Claude input (a 0%
-session without a reset and a 41% week resetting at `1738425600`) must print exactly
-`Claude         session   0% · resets --        | week  41% · resets Sat 16:00` with empty stderr
-and exit 0. The job checks the checkout SHA against the triggering commit and reports it in the
-run log and summary.
+`bash install.sh --no-agy --dest DIR` once with an empty temporary HOME, parses the generated
+`statusLine.command`, verifies its `PYTHONPATH` is the installed `DIR/src`, then runs that exact
+command once per case from outside the checkout with a stripped environment. Both synthetic
+inputs report a 41% week resetting at `1738425600`. The first reports a 0% session with no
+reset. The second reports 37% with an out-of-range reset of `1e18`. The session becomes
+unknown and the valid week stays visible. Each invocation must exit 0, write nothing to stderr
+and print its exact row with a trailing newline.
+
+```text
+Claude         session   0% · resets --        | week  41% · resets Sat 16:00
+Claude         session   --                    | week  41% · resets Sat 16:00
+```
+
+The job checks the checkout SHA against the triggering commit and reports it in the run log and
+summary.
 
 To reproduce with Docker from the repository root:
 

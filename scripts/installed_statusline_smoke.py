@@ -8,13 +8,22 @@ import sys
 import tempfile
 from pathlib import Path
 
-SYNTHETIC_STDIN = (
-    b'{"rate_limits":{"five_hour":{"used_percentage":0},'
-    b'"seven_day":{"used_percentage":41,"resets_at":1738425600}}}'
+CASES = (
+    (
+        "zero-reset-omitted-plus-41-week-fixed-reset",
+        b'{"rate_limits":{"five_hour":{"used_percentage":0},'
+        b'"seven_day":{"used_percentage":41,"resets_at":1738425600}}}',
+        "Claude         session   0% · resets --        "
+        "| week  41% · resets Sat 16:00\n".encode(),
+    ),
+    (
+        "out-of-range-session-reset-keeps-week",
+        b'{"rate_limits":{"five_hour":{"used_percentage":37,"resets_at":1e18},'
+        b'"seven_day":{"used_percentage":41,"resets_at":1738425600}}}',
+        "Claude         session   --                    "
+        "| week  41% · resets Sat 16:00\n".encode(),
+    ),
 )
-EXPECTED_STDOUT = (
-    "Claude         session   0% · resets --        | week  41% · resets Sat 16:00\n"
-).encode()
 
 
 def verify() -> bytes:
@@ -65,20 +74,24 @@ def verify() -> bytes:
         ):
             raise ValueError(f"installed destination has no copied CLI at {entry_point}")
 
-        rendered = subprocess.run(
-            [*bash, "-c", command],
-            cwd=work,
-            env=env,
-            input=SYNTHETIC_STDIN,
-            capture_output=True,
-            timeout=30,
-        )
-        if rendered.returncode or rendered.stderr or rendered.stdout != EXPECTED_STDOUT:
-            raise ValueError(
-                f"renderer exited {rendered.returncode}, stderr={rendered.stderr!r}, "
-                f"stdout expected {EXPECTED_STDOUT!r}, got {rendered.stdout!r}"
+        verified = []
+        for name, stdin, expected_stdout in CASES:
+            rendered = subprocess.run(
+                [*bash, "-c", command],
+                cwd=work,
+                env=env,
+                input=stdin,
+                capture_output=True,
+                timeout=30,
             )
-        return rendered.stdout
+            if rendered.returncode or rendered.stderr or rendered.stdout != expected_stdout:
+                raise ValueError(
+                    f"case {name!r}: renderer exited {rendered.returncode}, "
+                    f"stderr={rendered.stderr!r}, "
+                    f"stdout expected {expected_stdout!r}, got {rendered.stdout!r}"
+                )
+            verified.append(rendered.stdout)
+        return b"".join(verified)
 
 
 if __name__ == "__main__":
